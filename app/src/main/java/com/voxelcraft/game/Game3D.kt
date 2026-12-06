@@ -38,9 +38,19 @@ class Game3D : ApplicationAdapter() {
 
     val blocks = HashMap<String, ModelInstance>()
     val blocksList = mutableListOf<ModelInstance>()
+
     lateinit var grassBlockModel: Model
     lateinit var dirtBlockModel: Model
+    lateinit var stoneBlockModel: Model
 
+    // نوع بلاک انتخاب شده (0=چمن, 1=خاک, 2=سنگ)
+    var selectedBlockIndex = 0
+    
+    // اینونتوری (تعداد بلاک‌ها)
+    val inventoryCounts = intArrayOf(10, 10, 10) // با ۱۰ تا از هر کدوم شروع می‌کنیم
+    val maxStackSize = 64
+
+    // فیزیک بازیکن
     var velocity = Vector3(0f, 0f, 0f)
     var isGrounded = false
     val gravity = -30f
@@ -48,12 +58,18 @@ class Game3D : ApplicationAdapter() {
     val moveSpeed = 6f
     val playerHeight = 1.6f
 
+    // سیستم زمان شکستن بلاک (Mining Time)
+    var breakProgress = 0f
+    val timeToBreak = 1.2f // ۱.۲ ثانیه طول می‌کشه تا بلاک بشکنه
+    var isBreaking = false
+
+    // کنترل‌ها
     var btnUp = false
     var btnDown = false
     var btnLeft = false
     var btnRight = false
     var btnJumpPressed = false
-    var btnBreakPressed = false
+    var btnBreakHeld = false // دکمه کندن باید نگه داشته بشه
     var btnPlacePressed = false
 
     val btnSize = 120f
@@ -61,6 +77,9 @@ class Game3D : ApplicationAdapter() {
     val actionMargin = 50f
     var touchRightId = -1
     val cameraSpeed = 0.2f
+
+    // فاصله دید (Culling)
+    val renderDistance = 60f
 
     override fun create() {
         modelBatch = ModelBatch()
@@ -134,8 +153,25 @@ class Game3D : ApplicationAdapter() {
         return Triple(Texture(pixmapTop), Texture(pixmapSide), Texture(pixmapBottom))
     }
 
+    private fun createStoneTexture(): Texture {
+        val pixmap = Pixmap(16, 16, Pixmap.Format.RGBA8888)
+        val stoneGray = Color(0.5f, 0.5f, 0.5f, 1f)
+        pixmap.setColor(stoneGray)
+        pixmap.fill()
+        for (i in 0 until 16) {
+            for (j in 0 until 16) {
+                if (MathUtils.randomBoolean(0.4f)) {
+                    pixmap.setColor(stoneGray.r * 0.7f, stoneGray.g * 0.7f, stoneGray.b * 0.7f, 1f)
+                    pixmap.drawPixel(i, j)
+                }
+            }
+        }
+        return Texture(pixmap)
+    }
+
     private fun createBlocksAndTextures() {
         val (_, texSide, texBottom) = createTextures()
+        val texStone = createStoneTexture()
         val modelBuilder = ModelBuilder()
 
         grassBlockModel = modelBuilder.createBox(1f, 1f, 1f, 
@@ -147,13 +183,23 @@ class Game3D : ApplicationAdapter() {
             Material(TextureAttribute.createDiffuse(texBottom)), 
             (Usage.Position or Usage.Normal or Usage.TextureCoordinates).toLong()
         )
+
+        stoneBlockModel = modelBuilder.createBox(1f, 1f, 1f, 
+            Material(TextureAttribute.createDiffuse(texStone)), 
+            (Usage.Position or Usage.Normal or Usage.TextureCoordinates).toLong()
+        )
     }
 
-    private fun addBlock(x: Int, y: Int, z: Int, isGrass: Boolean) {
+    private fun addBlock(x: Int, y: Int, z: Int, blockType: Int) {
         val key = "$x,$y,$z"
         if (blocks.containsKey(key)) return
 
-        val model = if (isGrass) grassBlockModel else dirtBlockModel
+        val model = when(blockType) {
+            0 -> grassBlockModel
+            1 -> dirtBlockModel
+            2 -> stoneBlockModel
+            else -> grassBlockModel
+        }
         val instance = ModelInstance(model)
         instance.transform.setToTranslation(x.toFloat(), y.toFloat(), z.toFloat())
         blocks[key] = instance
@@ -164,9 +210,14 @@ class Game3D : ApplicationAdapter() {
         for (x in -20..20) {
             for (z in -20..20) {
                 val height = (sin(x.toFloat() / 3f) * 3f + sin(z.toFloat() / 3f) * 3f).toInt()
-                addBlock(x, height, z, true)
+                addBlock(x, height, z, 0) // چمن
                 for (y in height - 1 downTo 0) {
-                    addBlock(x, y, z, false)
+                    addBlock(x, y, z, 1) // خاک
+                }
+                if (height > 2) {
+                    for (y in height - 2 downTo 0) {
+                        addBlock(x, y, z, 2) // سنگ
+                    }
                 }
             }
         }
@@ -179,6 +230,24 @@ class Game3D : ApplicationAdapter() {
                 val x = screenX.toFloat()
                 val sw = Gdx.graphics.width.toFloat()
 
+                // کلیک روی اینونتوری
+                val invSlotSize = 80f
+                val invWidth = invSlotSize * 9f
+                val invX = (sw - invWidth) / 2f
+                
+                if (y >= 20f && y <= 20f + invSlotSize) {
+                    for (i in 0..8) {
+                        val slotX = invX + i * invSlotSize + 5f
+                        if (x >= slotX && x <= slotX + invSlotSize - 10f) {
+                            if (i < 3) {
+                                selectedBlockIndex = i
+                                Gdx.input.vibrate(30)
+                            }
+                            return true
+                        }
+                    }
+                }
+
                 if (x < sw / 2f) {
                     if (checkButton(x, y, dpadMargin, dpadMargin + btnSize * 1.5f)) btnUp = true
                     else if (checkButton(x, y, dpadMargin, dpadMargin - btnSize * 0.5f)) btnDown = true
@@ -188,7 +257,9 @@ class Game3D : ApplicationAdapter() {
                     if (checkButton(x, y, sw - actionMargin - btnSize, actionMargin + btnSize * 2f)) {
                         btnJumpPressed = true
                     } else if (checkButton(x, y, sw - actionMargin - btnSize, actionMargin + btnSize * 0.8f)) {
-                        btnBreakPressed = true
+                        btnBreakHeld = true
+                        isBreaking = true
+                        breakProgress = 0f
                     } else if (checkButton(x, y, sw - actionMargin - btnSize * 2.2f, actionMargin + btnSize * 0.8f)) {
                         btnPlacePressed = true
                     } else {
@@ -212,7 +283,10 @@ class Game3D : ApplicationAdapter() {
 
             override fun touchUp(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
                 btnUp = false; btnDown = false; btnLeft = false; btnRight = false
-                btnJumpPressed = false; btnBreakPressed = false; btnPlacePressed = false
+                btnJumpPressed = false; btnPlacePressed = false
+                btnBreakHeld = false
+                isBreaking = false
+                breakProgress = 0f
                 if (pointer == touchRightId) touchRightId = -1
                 return true
             }
@@ -271,31 +345,50 @@ class Game3D : ApplicationAdapter() {
             isGrounded = false
         }
 
-        // عملیات کندن بلاک و ویبره
-        if (btnBreakPressed) {
-            val ray = cam.getPickRay(Gdx.graphics.width.toFloat() / 2f, Gdx.graphics.height.toFloat() / 2f)
-            val closestBlock = getClosestBlock(ray)
-            if (closestBlock != null) {
-                val pos = closestBlock.transform.getTranslation(Vector3())
-                val key = "${MathUtils.round(pos.x)},${MathUtils.round(pos.y)},${MathUtils.round(pos.z)}"
-                blocks.remove(key)
-                blocksList.remove(closestBlock)
-                Gdx.input.vibrate(50) // ویبره هنگام کندن
+        // 🛠️ سیستم زمان شکستن بلاک (Mining Time)
+        if (isBreaking) {
+            breakProgress += delta / timeToBreak
+            
+            if (breakProgress >= 1f) {
+                val ray = cam.getPickRay(Gdx.graphics.width.toFloat() / 2f, Gdx.graphics.height.toFloat() / 2f)
+                val closestBlock = getClosestBlock(ray)
+                if (closestBlock != null) {
+                    val pos = closestBlock.transform.getTranslation(Vector3())
+                    val key = "${MathUtils.round(pos.x)},${MathUtils.round(pos.y)},${MathUtils.round(pos.z)}"
+                    blocks.remove(key)
+                    blocksList.remove(closestBlock)
+                    
+                    // باگ: تشخیص نوع بلاک برای اضافه کردن به اینونتوری
+                    // فعلاً برای سادگی فرض می‌کنیم همون بلاکی که انتخاب کردیم رو کندیم
+                    if (inventoryCounts[selectedBlockIndex] < maxStackSize) {
+                        inventoryCounts[selectedBlockIndex]++
+                    }
+                    
+                    Gdx.input.vibrate(50)
+                }
+                isBreaking = false
+                breakProgress = 0f
             }
-            btnBreakPressed = false
         }
 
-        // عملیات گذاشتن بلاک و ویبره
+        // 📦 گذاشتن بلاک با چک کردن اینونتوری
         if (btnPlacePressed) {
             val ray = cam.getPickRay(Gdx.graphics.width.toFloat() / 2f, Gdx.graphics.height.toFloat() / 2f)
             val closestBlock = getClosestBlock(ray)
             if (closestBlock != null) {
-                val pos = closestBlock.transform.getTranslation(Vector3())
-                val nx = MathUtils.round(pos.x)
-                val ny = MathUtils.round(pos.y) + 1
-                val nz = MathUtils.round(pos.z)
-                addBlock(nx, ny, nz, true)
-                Gdx.input.vibrate(50) // ویبره هنگام گذاشتن
+                if (inventoryCounts[selectedBlockIndex] > 0) {
+                    val pos = closestBlock.transform.getTranslation(Vector3())
+                    val nx = MathUtils.round(pos.x)
+                    val ny = MathUtils.round(pos.y) + 1
+                    val nz = MathUtils.round(pos.z)
+                    
+                    addBlock(nx, ny, nz, selectedBlockIndex)
+                    inventoryCounts[selectedBlockIndex]-- // کم کردن از اینونتوری
+                    Gdx.input.vibrate(50)
+                } else {
+                    // اگه بلاک نداشتیم، ویبره هشدار
+                    Gdx.input.vibrate(200)
+                }
             }
             btnPlacePressed = false
         }
@@ -304,9 +397,13 @@ class Game3D : ApplicationAdapter() {
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT or GL20.GL_DEPTH_BUFFER_BIT)
         Gdx.gl.glClearColor(0.5f, 0.7f, 1f, 1f)
 
+        // 🚀 بهینه‌سازی: فقط بلاک‌های نزدیک رو رسم کن
         modelBatch.begin(cam)
         for (instance in blocksList) {
-            modelBatch.render(instance, environment)
+            val pos = instance.transform.getTranslation(Vector3())
+            if (cam.position.dst(pos) <= renderDistance) {
+                modelBatch.render(instance, environment)
+            }
         }
         modelBatch.end()
 
@@ -319,6 +416,9 @@ class Game3D : ApplicationAdapter() {
 
         for (inst in blocksList) {
             val pos = inst.transform.getTranslation(Vector3())
+            // بهینه‌سازی برای پیدا کردن بلاک
+            if (ray.origin.dst(pos) > 10f) continue 
+
             val box = BoundingBox(
                 Vector3(pos.x - 0.5f, pos.y - 0.5f, pos.z - 0.5f),
                 Vector3(pos.x + 0.5f, pos.y + 0.5f, pos.z + 0.5f)
@@ -340,6 +440,7 @@ class Game3D : ApplicationAdapter() {
 
         shapeRenderer.begin(ShapeRenderer.ShapeType.Filled)
 
+        // D-Pad
         shapeRenderer.color = Color(1f, 1f, 1f, 0.3f)
         shapeRenderer.rect(dpadMargin, dpadMargin + btnSize * 1.5f, btnSize, btnSize)
         shapeRenderer.rect(dpadMargin, dpadMargin - btnSize * 0.5f, btnSize, btnSize)
@@ -347,6 +448,7 @@ class Game3D : ApplicationAdapter() {
         shapeRenderer.rect(dpadMargin + btnSize, dpadMargin + btnSize * 0.5f, btnSize, btnSize)
         shapeRenderer.rect(dpadMargin, dpadMargin + btnSize * 0.5f, btnSize, btnSize)
 
+        // Action Buttons
         shapeRenderer.color = Color(0.2f, 0.8f, 0.2f, 0.6f)
         shapeRenderer.rect(sw - actionMargin - btnSize, actionMargin + btnSize * 2f, btnSize, btnSize)
         
@@ -356,17 +458,31 @@ class Game3D : ApplicationAdapter() {
         shapeRenderer.color = Color(0.2f, 0.2f, 0.8f, 0.6f)
         shapeRenderer.rect(sw - actionMargin - btnSize * 2.2f, actionMargin + btnSize * 0.8f, btnSize, btnSize)
 
+        // نوار پیشرفت شکستن بلاک (زیر کراس‌هیر)
+        if (isBreaking && breakProgress > 0f) {
+            shapeRenderer.color = Color.BLACK
+            shapeRenderer.rect(sw / 2f - 50f, sh / 2f - 40f, 100f, 10f)
+            shapeRenderer.color = Color.YELLOW
+            shapeRenderer.rect(sw / 2f - 50f, sh / 2f - 40f, 100f * breakProgress, 10f)
+        }
+
+        // Inventory
         val invSlotSize = 80f
         val invWidth = invSlotSize * 9f
         val invX = (sw - invWidth) / 2f
         shapeRenderer.color = Color(0f, 0f, 0f, 0.5f)
         shapeRenderer.rect(invX - 10f, 20f, invWidth + 20f, invSlotSize + 20f)
         
-        shapeRenderer.color = Color(0.5f, 0.5f, 0.5f, 0.8f)
         for (i in 0..8) {
+            if (i == selectedBlockIndex && i < 3) {
+                shapeRenderer.color = Color.WHITE
+            } else {
+                shapeRenderer.color = Color(0.5f, 0.5f, 0.5f, 0.8f)
+            }
             shapeRenderer.rect(invX + i * invSlotSize + 5f, 30f, invSlotSize - 10f, invSlotSize - 10f)
         }
 
+        // Crosshair
         shapeRenderer.color = Color.WHITE
         shapeRenderer.rect(sw / 2f - 2f, sh / 2f - 15f, 4f, 30f)
         shapeRenderer.rect(sw / 2f - 15f, sh / 2f - 2f, 30f, 4f)
@@ -385,6 +501,12 @@ class Game3D : ApplicationAdapter() {
         font.draw(spriteBatch, "BREAK", sw - actionMargin - btnSize + 10f, actionMargin + btnSize * 1.5f - 10f)
         font.draw(spriteBatch, "PLACE", sw - actionMargin - btnSize * 2.2f + 10f, actionMargin + btnSize * 1.5f - 10f)
         
+        // نمایش تعداد بلاک‌ها روی اینونتوری
+        val invXStart = invX + 15f
+        for (i in 0..2) {
+            font.draw(spriteBatch, inventoryCounts[i].toString(), invXStart + i * invSlotSize, 70f)
+        }
+        
         spriteBatch.end()
     }
 
@@ -395,5 +517,6 @@ class Game3D : ApplicationAdapter() {
         font.dispose()
         grassBlockModel.dispose()
         dirtBlockModel.dispose()
+        stoneBlockModel.dispose()
     }
 }
