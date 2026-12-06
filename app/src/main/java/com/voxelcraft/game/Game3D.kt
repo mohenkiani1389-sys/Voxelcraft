@@ -22,46 +22,49 @@ class Game3D : ApplicationAdapter() {
     lateinit var environment: Environment
     lateinit var cam: PerspectiveCamera
     lateinit var blockModel: Model
-    
-    // لیستی از بلوک‌هایی که قراره رسم بشن (دنیای ما)
     val instances = mutableListOf<ModelInstance>()
 
     override fun create() {
         modelBatch = ModelBatch()
         
-        // تنظیمات نور خورشید
+        // ۱. اصلاح نورپردازی (روشن‌تر و طبیعی‌تر)
         environment = Environment().apply {
-            set(ColorAttribute(ColorAttribute.AmbientLight, 0.6f, 0.6f, 0.6f, 1f))
-            add(DirectionalLight().set(Color.WHITE, -1f, -0.8f, -0.2f))
+            set(ColorAttribute(ColorAttribute.AmbientLight, 0.8f, 0.8f, 0.8f, 1f)) // نور محیطی
+            add(DirectionalLight().set(Color.WHITE, -1f, -0.8f, -0.2f)) // نور خورشید
         }
 
-        // دوربین: ارتفاع ۴، کمی عقب‌تر
+        // ۲. دوربین اول شخص (FPS)
         cam = PerspectiveCamera(67f, Gdx.graphics.width.toFloat(), Gdx.graphics.height.toFloat())
-        cam.position.set(0f, 4f, 0f) 
-        cam.lookAt(10f, 4f, 0f) // به سمت جلو نگاه کن
+        cam.position.set(0f, 3f, 0f) // ارتفاع ۳ متری از زمین
+        cam.lookAt(10f, 3f, 0f) 
         cam.near = 0.1f
         cam.far = 300f
         cam.update()
 
-        // ساخت مدل یک مکعب (اندازه ۲x۲x۲)
+        // ۳. اصلاح رنگ (استفاده از RGB به جای Hex تا صورتی نشه)
         val modelBuilder = ModelBuilder()
         blockModel = modelBuilder.createBox(
             2f, 2f, 2f,
-            Material(ColorAttribute.createDiffuse(Color(0xFF4CAF50.toInt()))), // رنگ سبز چمنی
+            Material(ColorAttribute.createDiffuse(Color(0.2f, 0.7f, 0.2f, 1f))), // سبز چمنی استاندارد
             (Usage.Position or Usage.Normal).toLong()
         )
 
-        // ساخت زمین ۱۰ در ۱۰ از مکعب‌ها با استفاده از کد (Procedural Generation)
-        for (x in 0 until 10) {
-            for (z in 0 until 10) {
+        // ۴. ساخت دنیای ماینکرفتی (با کوه و دره)
+        for (x in -10..10) {
+            for (z in -10..10) {
                 val instance = ModelInstance(blockModel)
-                // مکعب‌ها رو کنار هم می‌چینیم
-                instance.transform.setToTranslation(x * 2f, 0f, z * 2f)
+                // ساخت ارتفاع تصادفی (بعضی بلاک‌ها بالا، بعضی پایین)
+                val height = when {
+                    (x + z) % 4 == 0 -> 1f // تپه
+                    (x - z) % 5 == 0 -> 0f // زمین صاف
+                    else -> 0f
+                }
+                instance.transform.setToTranslation(x * 2f, height, z * 2f)
                 instances.add(instance)
             }
         }
 
-        // مدیریت لمس صفحه برای چرخوندن دوربین
+        // ۵. اصلاح منطق چرخش دوربین (حالت FPS واقعی بدون سوسو زدن)
         Gdx.input.inputProcessor = object : InputAdapter() {
             var lastX = 0f
             var lastY = 0f
@@ -76,12 +79,15 @@ class Game3D : ApplicationAdapter() {
                 val deltaX = screenX - lastX
                 val deltaY = screenY - lastY
 
-                // چرخش دوربین به چپ و راست (محور Y)
-                cam.rotateAround(Vector3(0f, 1f, 0f), Vector3(0f, 1f, 0f), -deltaX * 0.3f)
-                // چرخش دوربین به بالا و پایین (محور X دوربین)
-                cam.rotate(cam.direction.crs(Vector3.Y), deltaY * 0.3f)
+                // چرخش به چپ و راست (محور Y)
+                cam.rotate(Vector3.Y, -deltaX * 0.2f)
                 
-                cam.update()
+                // چرخش به بالا و پایین (محور X نسبت به دوربین)
+                val rightVector = Vector3(cam.direction).crs(Vector3.Y).nor()
+                cam.rotate(rightVector, deltaY * 0.2f)
+                
+                cam.update() // آپدیت اجباری دوربین برای جلوگیری از سوسو زدن
+                
                 lastX = screenX.toFloat()
                 lastY = screenY.toFloat()
                 return true
@@ -94,7 +100,6 @@ class Game3D : ApplicationAdapter() {
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT or GL20.GL_DEPTH_BUFFER_BIT)
         Gdx.gl.glClearColor(0.5f, 0.7f, 1f, 1f) // آسمان آبی
 
-        // رسم تمام مکعب‌های زمین
         modelBatch.begin(cam)
         for (instance in instances) {
             modelBatch.render(instance, environment)
