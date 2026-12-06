@@ -13,6 +13,8 @@ android {
         targetSdk = 34
         versionCode = 1
         versionName = "1.0"
+        
+        // اطمینان از اینکه فقط معماری گوشی تو (arm64-v8a) بیلد میشه
         ndk {
             abiFilters.add("arm64-v8a")
         }
@@ -34,6 +36,7 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+        // این خط تضمین می‌کنه فایل‌های .so موقع بیلد حذف نشن
         jniLibs {
             useLegacyPackaging = true
         }
@@ -44,5 +47,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("com.badlogicgames.gdx:gdx:1.11.0")
     implementation("com.badlogicgames.gdx:gdx-backend-android:1.11.0")
+    
+    // اضافه کردن وابستگی بومی (Native) برای معماری arm64-v8a
     implementation("com.badlogicgames.gdx:gdx-platform:1.11.0:natives-arm64-v8a")
 }
