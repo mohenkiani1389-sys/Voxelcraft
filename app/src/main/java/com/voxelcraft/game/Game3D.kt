@@ -54,9 +54,7 @@ class Game3D : ApplicationAdapter() {
     var btnRight = false
     var btnJumpPressed = false
     var btnBreakPressed = false
-            Gdx.input.vibrate(50) // ویبره ۵۰ میلی‌ثانیه‌ای هنگام کندن
     var btnPlacePressed = false
-            Gdx.input.vibrate(50) // ویبره هنگام گذاشتن
 
     val btnSize = 120f
     val dpadMargin = 50f
@@ -97,7 +95,6 @@ class Game3D : ApplicationAdapter() {
         val grassGreen = Color(0.4f, 0.8f, 0.2f, 1f)
         val dirtBrown = Color(0.5f, 0.3f, 0.15f, 1f)
 
-        // Top Texture
         pixmapTop.setColor(grassGreen)
         pixmapTop.fill()
         for (i in 0 until 16) {
@@ -109,14 +106,12 @@ class Game3D : ApplicationAdapter() {
             }
         }
 
-        // Side Texture
         pixmapSide.setColor(dirtBrown)
         pixmapSide.fill()
         for (i in 0 until 16) {
             for (j in 0 until 16) {
                 val baseColor = if (j < 5) grassGreen else dirtBrown
                 if (MathUtils.randomBoolean(0.3f)) {
-                    // اصلاح باگ: استفاده از baseColor به جای pixmapSide.color
                     pixmapSide.setColor(baseColor.r * 0.8f, baseColor.g * 0.8f, baseColor.b * 0.8f, 1f)
                 } else {
                     pixmapSide.setColor(baseColor)
@@ -125,7 +120,6 @@ class Game3D : ApplicationAdapter() {
             }
         }
 
-        // Bottom Texture
         pixmapBottom.setColor(dirtBrown)
         pixmapBottom.fill()
         for (i in 0 until 16) {
@@ -218,9 +212,7 @@ class Game3D : ApplicationAdapter() {
 
             override fun touchUp(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
                 btnUp = false; btnDown = false; btnLeft = false; btnRight = false
-                btnJumpPressed = false; btnBreakPressed = false
-            Gdx.input.vibrate(50) // ویبره ۵۰ میلی‌ثانیه‌ای هنگام کندن; btnPlacePressed = false
-            Gdx.input.vibrate(50) // ویبره هنگام گذاشتن
+                btnJumpPressed = false; btnBreakPressed = false; btnPlacePressed = false
                 if (pointer == touchRightId) touchRightId = -1
                 return true
             }
@@ -279,6 +271,7 @@ class Game3D : ApplicationAdapter() {
             isGrounded = false
         }
 
+        // عملیات کندن بلاک و ویبره
         if (btnBreakPressed) {
             val ray = cam.getPickRay(Gdx.graphics.width.toFloat() / 2f, Gdx.graphics.height.toFloat() / 2f)
             val closestBlock = getClosestBlock(ray)
@@ -287,11 +280,12 @@ class Game3D : ApplicationAdapter() {
                 val key = "${MathUtils.round(pos.x)},${MathUtils.round(pos.y)},${MathUtils.round(pos.z)}"
                 blocks.remove(key)
                 blocksList.remove(closestBlock)
+                Gdx.input.vibrate(50) // ویبره هنگام کندن
             }
             btnBreakPressed = false
-            Gdx.input.vibrate(50) // ویبره ۵۰ میلی‌ثانیه‌ای هنگام کندن
         }
 
+        // عملیات گذاشتن بلاک و ویبره
         if (btnPlacePressed) {
             val ray = cam.getPickRay(Gdx.graphics.width.toFloat() / 2f, Gdx.graphics.height.toFloat() / 2f)
             val closestBlock = getClosestBlock(ray)
@@ -301,9 +295,9 @@ class Game3D : ApplicationAdapter() {
                 val ny = MathUtils.round(pos.y) + 1
                 val nz = MathUtils.round(pos.z)
                 addBlock(nx, ny, nz, true)
+                Gdx.input.vibrate(50) // ویبره هنگام گذاشتن
             }
             btnPlacePressed = false
-            Gdx.input.vibrate(50) // ویبره هنگام گذاشتن
         }
 
         Gdx.gl.glViewport(0, 0, Gdx.graphics.width, Gdx.graphics.height)
