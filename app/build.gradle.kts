@@ -14,6 +14,7 @@ android {
         versionCode = 1
         versionName = "1.0"
         
+        // حذف محدودیت معماری برای اینکه کتابخانه‌ها راحت‌تر پیدا بشن
         ndk {
             abiFilters.add("arm64-v8a")
         }
@@ -31,41 +32,49 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+
+    // ۱. این بخش به Gradle می‌گه فایل‌های .so رو از پوشه libs هم بخون
+    sourceSets {
+        getByName("main") {
+            jniLibs.srcDirs("libs")
+        }
+    }
+
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
         jniLibs {
+            // ۲. این خط از حذف شدن فایل .so جلوگیری می‌کنه
             useLegacyPackaging = true
         }
     }
 }
 
-// ۱. تعریف یک کانفیگ برای فایل‌های native
-configurations {
-    create("natives")
-}
+// ۳. یک کانفیگ جدید برای فایل‌های native می‌سازیم
+val natives by configurations.creating
 
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("com.badlogicgames.gdx:gdx:1.11.0")
     implementation("com.badlogicgames.gdx:gdx-backend-android:1.11.0")
-    // ۲. وابستگی native رو به کانفیگ جدید اضافه می‌کنیم
-    add("natives", "com.badlogicgames.gdx:gdx-platform:1.11.0:natives-arm64-v8a")
+    
+    // ۴. وابستگی native رو به کانفیگ جدید وصل می‌کنیم
+    natives("com.badlogicgames.gdx:gdx-platform:1.11.0:natives-arm64-v8a")
 }
 
-// ۳. تسکی که فایل‌های .so رو دانلود و در libs/arm64-v8a کپی می‌کنه
+// ۵. تسکی که فایل‌های .so رو دانلود و در پوشه libs/arm64-v8a کپی می‌کنه
 tasks.register<Copy>("copyAndroidNatives") {
     val outputDir = file("libs/arm64-v8a")
     doFirst {
         outputDir.mkdirs()
     }
-    from(configurations.getByName("natives").map { zipTree(it) })
+    from(natives.map { zipTree(it) })
     into(outputDir)
     include("*.so")
 }
 
-// ۴. قبل از بیلد، تسک کپی اجرا بشه
+// ۶. قبل از شروع بیلد، تسک کپی اجرا بشه
 tasks.named("preBuild").configure {
     dependsOn("copyAndroidNatives")
 }
