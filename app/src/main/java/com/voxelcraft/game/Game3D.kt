@@ -47,7 +47,7 @@ class Game3D : ApplicationAdapter() {
         val modelBuilder = ModelBuilder()
         blockModel = modelBuilder.createBox(
             2f, 2f, 2f,
-            Material(ColorAttribute.createDiffuse(Color(0xFF4CAF50))), // رنگ سبز چمنی
+            Material(ColorAttribute.createDiffuse(Color(0xFF4CAF50.toInt()))), // رنگ سبز چمنی
             (Usage.Position or Usage.Normal).toLong()
         )
 
