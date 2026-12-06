@@ -165,7 +165,7 @@ class Game3D : ApplicationAdapter() {
     private fun generateWorld() {
         for (x in -20..20) {
             for (z in -20..20) {
-                val height = (sin(x.toFloat() / 3f) * 3 + sin(z.toFloat() / 3f) * 3).toInt()
+                val height = (sin(x.toFloat() / 3f) * 3f + sin(z.toFloat() / 3f) * 3f).toInt()
                 addBlock(x, height, z, true)
                 for (y in height - 1 downTo 0) {
                     addBlock(x, y, z, false)
@@ -244,7 +244,7 @@ class Game3D : ApplicationAdapter() {
         if (btnLeft) moveVec.sub(right)
         if (btnRight) moveVec.add(right)
 
-        if (moveVec.len() > 0) {
+        if (moveVec.len() > 0f) {
             moveVec.nor().scl(moveSpeed)
             velocity.x = moveVec.x
             velocity.z = moveVec.z
@@ -274,7 +274,7 @@ class Game3D : ApplicationAdapter() {
         }
 
         if (btnBreakPressed) {
-            val ray = cam.getPickRay(Gdx.graphics.width / 2f, Gdx.graphics.height / 2f)
+            val ray = cam.getPickRay(Gdx.graphics.width.toFloat() / 2f, Gdx.graphics.height.toFloat() / 2f)
             val closestBlock = getClosestBlock(ray)
             if (closestBlock != null) {
                 val pos = closestBlock.transform.getTranslation(Vector3())
@@ -286,7 +286,7 @@ class Game3D : ApplicationAdapter() {
         }
 
         if (btnPlacePressed) {
-            val ray = cam.getPickRay(Gdx.graphics.width / 2f, Gdx.graphics.height / 2f)
+            val ray = cam.getPickRay(Gdx.graphics.width.toFloat() / 2f, Gdx.graphics.height.toFloat() / 2f)
             val closestBlock = getClosestBlock(ray)
             if (closestBlock != null) {
                 val pos = closestBlock.transform.getTranslation(Vector3())
