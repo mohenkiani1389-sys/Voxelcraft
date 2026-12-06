@@ -41,7 +41,6 @@ class Game3D : ApplicationAdapter() {
     lateinit var grassBlockModel: Model
     lateinit var dirtBlockModel: Model
 
-    // فیزیک بازیکن
     var velocity = Vector3(0f, 0f, 0f)
     var isGrounded = false
     val gravity = -30f
@@ -49,7 +48,6 @@ class Game3D : ApplicationAdapter() {
     val moveSpeed = 6f
     val playerHeight = 1.6f
 
-    // کنترل‌ها
     var btnUp = false
     var btnDown = false
     var btnLeft = false
@@ -58,7 +56,6 @@ class Game3D : ApplicationAdapter() {
     var btnBreakPressed = false
     var btnPlacePressed = false
 
-    // تنظیمات دکمه‌ها
     val btnSize = 120f
     val dpadMargin = 50f
     val actionMargin = 50f
@@ -180,20 +177,21 @@ class Game3D : ApplicationAdapter() {
     private fun setupControls() {
         Gdx.input.inputProcessor = object : InputAdapter() {
             override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
-                val y = Gdx.graphics.height - screenY
-                val sw = Gdx.graphics.width.toFloat() // تبدیل به Float برای جلوگیری از خطا
+                val y = (Gdx.graphics.height - screenY).toFloat()
+                val x = screenX.toFloat()
+                val sw = Gdx.graphics.width.toFloat()
 
-                if (screenX < sw / 2) {
-                    if (checkButton(screenX, y, dpadMargin, dpadMargin + btnSize * 1.5f)) btnUp = true
-                    else if (checkButton(screenX, y, dpadMargin, dpadMargin - btnSize * 0.5f)) btnDown = true
-                    else if (checkButton(screenX, y, dpadMargin - btnSize, dpadMargin + btnSize * 0.5f)) btnLeft = true
-                    else if (checkButton(screenX, y, dpadMargin + btnSize, dpadMargin + btnSize * 0.5f)) btnRight = true
+                if (x < sw / 2f) {
+                    if (checkButton(x, y, dpadMargin, dpadMargin + btnSize * 1.5f)) btnUp = true
+                    else if (checkButton(x, y, dpadMargin, dpadMargin - btnSize * 0.5f)) btnDown = true
+                    else if (checkButton(x, y, dpadMargin - btnSize, dpadMargin + btnSize * 0.5f)) btnLeft = true
+                    else if (checkButton(x, y, dpadMargin + btnSize, dpadMargin + btnSize * 0.5f)) btnRight = true
                 } else {
-                    if (checkButton(screenX, y, sw - actionMargin - btnSize, actionMargin + btnSize * 2f)) {
+                    if (checkButton(x, y, sw - actionMargin - btnSize, actionMargin + btnSize * 2f)) {
                         btnJumpPressed = true
-                    } else if (checkButton(screenX, y, sw - actionMargin - btnSize, actionMargin + btnSize * 0.8f)) {
+                    } else if (checkButton(x, y, sw - actionMargin - btnSize, actionMargin + btnSize * 0.8f)) {
                         btnBreakPressed = true
-                    } else if (checkButton(screenX, y, sw - actionMargin - btnSize * 2.2f, actionMargin + btnSize * 0.8f)) {
+                    } else if (checkButton(x, y, sw - actionMargin - btnSize * 2.2f, actionMargin + btnSize * 0.8f)) {
                         btnPlacePressed = true
                     } else {
                         if (touchRightId == -1) touchRightId = pointer
@@ -204,8 +202,8 @@ class Game3D : ApplicationAdapter() {
 
             override fun touchDragged(screenX: Int, screenY: Int, pointer: Int): Boolean {
                 if (pointer == touchRightId) {
-                    val deltaX = Gdx.input.getDeltaX(pointer)
-                    val deltaY = Gdx.input.getDeltaY(pointer)
+                    val deltaX = Gdx.input.getDeltaX(pointer).toFloat()
+                    val deltaY = Gdx.input.getDeltaY(pointer).toFloat()
                     cam.rotate(Vector3.Y, -deltaX * cameraSpeed)
                     val rightVector = Vector3(cam.direction).crs(Vector3.Y).nor()
                     cam.rotate(rightVector, -deltaY * cameraSpeed)
@@ -223,7 +221,7 @@ class Game3D : ApplicationAdapter() {
         }
     }
 
-    private fun checkButton(tx: Int, ty: Int, bx: Float, by: Float): Boolean {
+    private fun checkButton(tx: Float, ty: Float, bx: Float, by: Float): Boolean {
         return tx >= bx && tx <= bx + btnSize && ty >= by && ty <= by + btnSize
     }
 
@@ -335,12 +333,11 @@ class Game3D : ApplicationAdapter() {
     }
 
     private fun drawUI() {
-        val sw = Gdx.graphics.width.toFloat() // تبدیل به Float
-        val sh = Gdx.graphics.height.toFloat() // تبدیل به Float
+        val sw = Gdx.graphics.width.toFloat()
+        val sh = Gdx.graphics.height.toFloat()
 
         shapeRenderer.begin(ShapeRenderer.ShapeType.Filled)
 
-        // ** D-Pad **
         shapeRenderer.color = Color(1f, 1f, 1f, 0.3f)
         shapeRenderer.rect(dpadMargin, dpadMargin + btnSize * 1.5f, btnSize, btnSize)
         shapeRenderer.rect(dpadMargin, dpadMargin - btnSize * 0.5f, btnSize, btnSize)
@@ -348,7 +345,6 @@ class Game3D : ApplicationAdapter() {
         shapeRenderer.rect(dpadMargin + btnSize, dpadMargin + btnSize * 0.5f, btnSize, btnSize)
         shapeRenderer.rect(dpadMargin, dpadMargin + btnSize * 0.5f, btnSize, btnSize)
 
-        // ** Action Buttons **
         shapeRenderer.color = Color(0.2f, 0.8f, 0.2f, 0.6f)
         shapeRenderer.rect(sw - actionMargin - btnSize, actionMargin + btnSize * 2f, btnSize, btnSize)
         
@@ -358,9 +354,8 @@ class Game3D : ApplicationAdapter() {
         shapeRenderer.color = Color(0.2f, 0.2f, 0.8f, 0.6f)
         shapeRenderer.rect(sw - actionMargin - btnSize * 2.2f, actionMargin + btnSize * 0.8f, btnSize, btnSize)
 
-        // ** Inventory **
         val invSlotSize = 80f
-        val invWidth = invSlotSize * 9
+        val invWidth = invSlotSize * 9f
         val invX = (sw - invWidth) / 2f
         shapeRenderer.color = Color(0f, 0f, 0f, 0.5f)
         shapeRenderer.rect(invX - 10f, 20f, invWidth + 20f, invSlotSize + 20f)
@@ -370,14 +365,12 @@ class Game3D : ApplicationAdapter() {
             shapeRenderer.rect(invX + i * invSlotSize + 5f, 30f, invSlotSize - 10f, invSlotSize - 10f)
         }
 
-        // ** Crosshair **
         shapeRenderer.color = Color.WHITE
         shapeRenderer.rect(sw / 2f - 2f, sh / 2f - 15f, 4f, 30f)
         shapeRenderer.rect(sw / 2f - 15f, sh / 2f - 2f, 30f, 4f)
 
         shapeRenderer.end()
 
-        // ** Text **
         spriteBatch.begin()
         font.draw(spriteBatch, "X: ${cam.position.x.toInt()} Y: ${cam.position.y.toInt()} Z: ${cam.position.z.toInt()}", 20f, sh - 20f)
         
