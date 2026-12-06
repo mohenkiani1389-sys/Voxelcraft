@@ -95,6 +95,7 @@ class Game3D : ApplicationAdapter() {
         val grassGreen = Color(0.4f, 0.8f, 0.2f, 1f)
         val dirtBrown = Color(0.5f, 0.3f, 0.15f, 1f)
 
+        // Top Texture
         pixmapTop.setColor(grassGreen)
         pixmapTop.fill()
         for (i in 0 until 16) {
@@ -106,22 +107,23 @@ class Game3D : ApplicationAdapter() {
             }
         }
 
+        // Side Texture
         pixmapSide.setColor(dirtBrown)
         pixmapSide.fill()
         for (i in 0 until 16) {
             for (j in 0 until 16) {
-                if (j < 5) {
-                    pixmapSide.setColor(grassGreen)
-                } else {
-                    pixmapSide.setColor(dirtBrown)
-                }
+                val baseColor = if (j < 5) grassGreen else dirtBrown
                 if (MathUtils.randomBoolean(0.3f)) {
-                    pixmapSide.setColor(pixmapSide.color.r * 0.8f, pixmapSide.color.g * 0.8f, pixmapSide.color.b * 0.8f, 1f)
+                    // اصلاح باگ: استفاده از baseColor به جای pixmapSide.color
+                    pixmapSide.setColor(baseColor.r * 0.8f, baseColor.g * 0.8f, baseColor.b * 0.8f, 1f)
+                } else {
+                    pixmapSide.setColor(baseColor)
                 }
                 pixmapSide.drawPixel(i, j)
             }
         }
 
+        // Bottom Texture
         pixmapBottom.setColor(dirtBrown)
         pixmapBottom.fill()
         for (i in 0 until 16) {
