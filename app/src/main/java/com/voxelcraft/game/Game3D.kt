@@ -90,17 +90,14 @@ class Game3D : ApplicationAdapter() {
         setupControls()
     }
 
-    // ساخت تکسچر دقیقاً مثل ماینکرفت (روی سر سبز، از بغل خاک با نوار سبز)
     private fun createTextures(): Triple<Texture, Texture, Texture> {
         val pixmapTop = Pixmap(16, 16, Pixmap.Format.RGBA8888)
         val pixmapSide = Pixmap(16, 16, Pixmap.Format.RGBA8888)
         val pixmapBottom = Pixmap(16, 16, Pixmap.Format.RGBA8888)
 
-        // رنگ‌ها
         val grassGreen = Color(0.4f, 0.8f, 0.2f, 1f)
         val dirtBrown = Color(0.5f, 0.3f, 0.15f, 1f)
 
-        // ۱. تکسچر بالای بلاک (چمن)
         pixmapTop.setColor(grassGreen)
         pixmapTop.fill()
         for (i in 0 until 16) {
@@ -112,18 +109,15 @@ class Game3D : ApplicationAdapter() {
             }
         }
 
-        // ۲. تکسچر کنار بلاک (خاک با نوار سبز بالاش)
         pixmapSide.setColor(dirtBrown)
         pixmapSide.fill()
         for (i in 0 until 16) {
             for (j in 0 until 16) {
-                // ۴ ردیف بالا سبز باشه (چمن)
                 if (j < 5) {
                     pixmapSide.setColor(grassGreen)
                 } else {
                     pixmapSide.setColor(dirtBrown)
                 }
-                // نویز برای طبیعی تر شدن
                 if (MathUtils.randomBoolean(0.3f)) {
                     pixmapSide.setColor(pixmapSide.color.r * 0.8f, pixmapSide.color.g * 0.8f, pixmapSide.color.b * 0.8f, 1f)
                 }
@@ -131,7 +125,6 @@ class Game3D : ApplicationAdapter() {
             }
         }
 
-        // ۳. تکسچر پایین بلاک (خاک)
         pixmapBottom.setColor(dirtBrown)
         pixmapBottom.fill()
         for (i in 0 until 16) {
@@ -147,12 +140,9 @@ class Game3D : ApplicationAdapter() {
     }
 
     private fun createBlocksAndTextures() {
-        val (texTop, texSide, texBottom) = createTextures()
+        val (_, texSide, texBottom) = createTextures()
         val modelBuilder = ModelBuilder()
 
-        // ساخت مدل سفارشی (چون مدل‌های عادی فقط یک تکسچر دارن، ما از متریال‌های جداگانه استفاده می‌کنیم)
-        // برای سادگی در این نسخه، کل بلاک‌های چمن رو با تکسچر بغل (که هم خاک داره هم چمن) می‌سازیم.
-        // اینطوری از هر طرف نگاه کنی قشنگه.
         grassBlockModel = modelBuilder.createBox(1f, 1f, 1f, 
             Material(TextureAttribute.createDiffuse(texSide)), 
             (Usage.Position or Usage.Normal or Usage.TextureCoordinates).toLong()
@@ -179,10 +169,7 @@ class Game3D : ApplicationAdapter() {
         for (x in -20..20) {
             for (z in -20..20) {
                 val height = (sin(x.toFloat() / 3f) * 3 + sin(z.toFloat() / 3f) * 3).toInt()
-                
-                // بلاک رویی (چمن)
                 addBlock(x, height, z, true)
-                // بلاک‌های زیرین (خاک)
                 for (y in height - 1 downTo 0) {
                     addBlock(x, y, z, false)
                 }
@@ -193,25 +180,22 @@ class Game3D : ApplicationAdapter() {
     private fun setupControls() {
         Gdx.input.inputProcessor = object : InputAdapter() {
             override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
-                val y = Gdx.graphics.height - screenY // معکوس کردن محور Y
+                val y = Gdx.graphics.height - screenY
+                val sw = Gdx.graphics.width.toFloat() // تبدیل به Float برای جلوگیری از خطا
 
-                // چک کردن دکمه‌های D-Pad (سمت چپ)
-                if (screenX < Gdx.graphics.width / 2) {
+                if (screenX < sw / 2) {
                     if (checkButton(screenX, y, dpadMargin, dpadMargin + btnSize * 1.5f)) btnUp = true
                     else if (checkButton(screenX, y, dpadMargin, dpadMargin - btnSize * 0.5f)) btnDown = true
                     else if (checkButton(screenX, y, dpadMargin - btnSize, dpadMargin + btnSize * 0.5f)) btnLeft = true
                     else if (checkButton(screenX, y, dpadMargin + btnSize, dpadMargin + btnSize * 0.5f)) btnRight = true
-                } 
-                // چک کردن دکمه‌های عملیات (سمت راست)
-                else {
-                    if (checkButton(screenX, y, Gdx.graphics.width - actionMargin - btnSize, actionMargin + btnSize * 2f)) {
+                } else {
+                    if (checkButton(screenX, y, sw - actionMargin - btnSize, actionMargin + btnSize * 2f)) {
                         btnJumpPressed = true
-                    } else if (checkButton(screenX, y, Gdx.graphics.width - actionMargin - btnSize, actionMargin + btnSize * 0.8f)) {
+                    } else if (checkButton(screenX, y, sw - actionMargin - btnSize, actionMargin + btnSize * 0.8f)) {
                         btnBreakPressed = true
-                    } else if (checkButton(screenX, y, Gdx.graphics.width - actionMargin - btnSize * 2.2f, actionMargin + btnSize * 0.8f)) {
+                    } else if (checkButton(screenX, y, sw - actionMargin - btnSize * 2.2f, actionMargin + btnSize * 0.8f)) {
                         btnPlacePressed = true
                     } else {
-                        // اگر جای دیگه‌ای از سمت راست لمس شد، دوربین بچرخه
                         if (touchRightId == -1) touchRightId = pointer
                     }
                 }
@@ -246,16 +230,13 @@ class Game3D : ApplicationAdapter() {
     override fun render() {
         val delta = Gdx.graphics.deltaTime
 
-        // فیزیک: جاذبه
         velocity.y += gravity * delta
 
-        // پرش
         if (btnJumpPressed && isGrounded) {
             velocity.y = jumpForce
             isGrounded = false
         }
 
-        // حرکت افقی
         val forward = Vector3(cam.direction.x, 0f, cam.direction.z).nor()
         val right = Vector3(cam.direction).crs(Vector3.Y).nor()
         val moveVec = Vector3()
@@ -276,12 +257,10 @@ class Game3D : ApplicationAdapter() {
 
         cam.position.add(velocity.x * delta, velocity.y * delta, velocity.z * delta)
 
-        // تشخیص برخورد (Collision) با زمین
         val px = MathUtils.round(cam.position.x)
         val pz = MathUtils.round(cam.position.z)
         var highestY = -100f
 
-        // پیدا کردن ارتفاع بلوک زیر پای بازیکن
         for (y in 0..30) {
             if (blocks.containsKey("$px,$y,$pz")) {
                 highestY = y.toFloat()
@@ -296,7 +275,6 @@ class Game3D : ApplicationAdapter() {
             isGrounded = false
         }
 
-        // عملیات کندن (Break)
         if (btnBreakPressed) {
             val ray = cam.getPickRay(Gdx.graphics.width / 2f, Gdx.graphics.height / 2f)
             val closestBlock = getClosestBlock(ray)
@@ -309,23 +287,19 @@ class Game3D : ApplicationAdapter() {
             btnBreakPressed = false
         }
 
-        // عملیات گذاشتن (Place)
         if (btnPlacePressed) {
             val ray = cam.getPickRay(Gdx.graphics.width / 2f, Gdx.graphics.height / 2f)
             val closestBlock = getClosestBlock(ray)
             if (closestBlock != null) {
-                // پیدا کردن بلاک مجاور برای گذاشتن بلاک جدید
                 val pos = closestBlock.transform.getTranslation(Vector3())
-                // برای سادگی، بلاک رو یه واحد بالاتر از بلاک هدف می‌ذاریم (البته در نسخه‌های بعدی دقیق‌تر میشه)
-                val nx = MathUtils.round(pos.x).toInt()
-                val ny = MathUtils.round(pos.y).toInt() + 1
-                val nz = MathUtils.round(pos.z).toInt()
+                val nx = MathUtils.round(pos.x)
+                val ny = MathUtils.round(pos.y) + 1
+                val nz = MathUtils.round(pos.z)
                 addBlock(nx, ny, nz, true)
             }
             btnPlacePressed = false
         }
 
-        // رسم گرافیک
         Gdx.gl.glViewport(0, 0, Gdx.graphics.width, Gdx.graphics.height)
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT or GL20.GL_DEPTH_BUFFER_BIT)
         Gdx.gl.glClearColor(0.5f, 0.7f, 1f, 1f)
@@ -339,7 +313,6 @@ class Game3D : ApplicationAdapter() {
         drawUI()
     }
 
-    // پیدا کردن بلاکی که بازیکن بهش نگاه می‌کنه
     private fun getClosestBlock(ray: Ray): ModelInstance? {
         var closestDist = Float.MAX_VALUE
         var closestBlock: ModelInstance? = null
@@ -350,7 +323,6 @@ class Game3D : ApplicationAdapter() {
                 Vector3(pos.x - 0.5f, pos.y - 0.5f, pos.z - 0.5f),
                 Vector3(pos.x + 0.5f, pos.y + 0.5f, pos.z + 0.5f)
             )
-            val intersection = Vector3()
             if (Intersector.intersectRayBoundsFast(ray, box)) {
                 val dist = ray.origin.dst(pos)
                 if (dist < closestDist) {
@@ -363,38 +335,33 @@ class Game3D : ApplicationAdapter() {
     }
 
     private fun drawUI() {
+        val sw = Gdx.graphics.width.toFloat() // تبدیل به Float
+        val sh = Gdx.graphics.height.toFloat() // تبدیل به Float
+
         shapeRenderer.begin(ShapeRenderer.ShapeType.Filled)
 
-        // ** دکمه‌های D-Pad (چپ) **
-        shapeRenderer.color = Color(1f, 1f, 1f, 0.3f) // نیمه شفاف
-        // بالا
+        // ** D-Pad **
+        shapeRenderer.color = Color(1f, 1f, 1f, 0.3f)
         shapeRenderer.rect(dpadMargin, dpadMargin + btnSize * 1.5f, btnSize, btnSize)
-        // پایین
         shapeRenderer.rect(dpadMargin, dpadMargin - btnSize * 0.5f, btnSize, btnSize)
-        // چپ
         shapeRenderer.rect(dpadMargin - btnSize, dpadMargin + btnSize * 0.5f, btnSize, btnSize)
-        // راست
         shapeRenderer.rect(dpadMargin + btnSize, dpadMargin + btnSize * 0.5f, btnSize, btnSize)
-        // مرکز
         shapeRenderer.rect(dpadMargin, dpadMargin + btnSize * 0.5f, btnSize, btnSize)
 
-        // ** دکمه‌های عملیات (راست) **
-        // پرش (بزرگ)
+        // ** Action Buttons **
         shapeRenderer.color = Color(0.2f, 0.8f, 0.2f, 0.6f)
-        shapeRenderer.rect(Gdx.graphics.width - actionMargin - btnSize, actionMargin + btnSize * 2f, btnSize, btnSize)
+        shapeRenderer.rect(sw - actionMargin - btnSize, actionMargin + btnSize * 2f, btnSize, btnSize)
         
-        // کندن (قرمز)
         shapeRenderer.color = Color(0.8f, 0.2f, 0.2f, 0.6f)
-        shapeRenderer.rect(Gdx.graphics.width - actionMargin - btnSize, actionMargin + btnSize * 0.8f, btnSize, btnSize)
+        shapeRenderer.rect(sw - actionMargin - btnSize, actionMargin + btnSize * 0.8f, btnSize, btnSize)
 
-        // گذاشتن (آبی)
         shapeRenderer.color = Color(0.2f, 0.2f, 0.8f, 0.6f)
-        shapeRenderer.rect(Gdx.graphics.width - actionMargin - btnSize * 2.2f, actionMargin + btnSize * 0.8f, btnSize, btnSize)
+        shapeRenderer.rect(sw - actionMargin - btnSize * 2.2f, actionMargin + btnSize * 0.8f, btnSize, btnSize)
 
-        // ** اینونتوری (پایین وسط) **
+        // ** Inventory **
         val invSlotSize = 80f
         val invWidth = invSlotSize * 9
-        val invX = (Gdx.graphics.width - invWidth) / 2f
+        val invX = (sw - invWidth) / 2f
         shapeRenderer.color = Color(0f, 0f, 0f, 0.5f)
         shapeRenderer.rect(invX - 10f, 20f, invWidth + 20f, invSlotSize + 20f)
         
@@ -403,27 +370,25 @@ class Game3D : ApplicationAdapter() {
             shapeRenderer.rect(invX + i * invSlotSize + 5f, 30f, invSlotSize - 10f, invSlotSize - 10f)
         }
 
-        // ** کراس‌هیر (وسط) **
+        // ** Crosshair **
         shapeRenderer.color = Color.WHITE
-        shapeRenderer.rect(Gdx.graphics.width / 2f - 2f, Gdx.graphics.height / 2f - 15f, 4f, 30f)
-        shapeRenderer.rect(Gdx.graphics.width / 2f - 15f, Gdx.graphics.height / 2f - 2f, 30f, 4f)
+        shapeRenderer.rect(sw / 2f - 2f, sh / 2f - 15f, 4f, 30f)
+        shapeRenderer.rect(sw / 2f - 15f, sh / 2f - 2f, 30f, 4f)
 
         shapeRenderer.end()
 
-        // ** نوشتن متن روی دکمه‌ها و مختصات **
+        // ** Text **
         spriteBatch.begin()
-        font.draw(spriteBatch, "X: ${cam.position.x.toInt()} Y: ${cam.position.y.toInt()} Z: ${cam.position.z.toInt()}", 20f, Gdx.graphics.height - 20f)
+        font.draw(spriteBatch, "X: ${cam.position.x.toInt()} Y: ${cam.position.y.toInt()} Z: ${cam.position.z.toInt()}", 20f, sh - 20f)
         
-        // نوشتن علامت روی D-Pad
         font.draw(spriteBatch, "^", dpadMargin + btnSize / 2f - 10f, dpadMargin + btnSize * 2.5f - 10f)
         font.draw(spriteBatch, "v", dpadMargin + btnSize / 2f - 10f, dpadMargin + btnSize * 0.5f - 10f)
         font.draw(spriteBatch, "<", dpadMargin - btnSize / 2f - 10f, dpadMargin + btnSize * 1.5f - 10f)
         font.draw(spriteBatch, ">", dpadMargin + btnSize * 1.5f - 10f, dpadMargin + btnSize * 1.5f - 10f)
 
-        // نوشتن روی دکمه‌های عملیات
-        font.draw(spriteBatch, "JUMP", Gdx.graphics.width - actionMargin - btnSize + 15f, actionMargin + btnSize * 2.5f - 10f)
-        font.draw(spriteBatch, "BREAK", Gdx.graphics.width - actionMargin - btnSize + 10f, actionMargin + btnSize * 1.5f - 10f)
-        font.draw(spriteBatch, "PLACE", Gdx.graphics.width - actionMargin - btnSize * 2.2f + 10f, actionMargin + btnSize * 1.5f - 10f)
+        font.draw(spriteBatch, "JUMP", sw - actionMargin - btnSize + 15f, actionMargin + btnSize * 2.5f - 10f)
+        font.draw(spriteBatch, "BREAK", sw - actionMargin - btnSize + 10f, actionMargin + btnSize * 1.5f - 10f)
+        font.draw(spriteBatch, "PLACE", sw - actionMargin - btnSize * 2.2f + 10f, actionMargin + btnSize * 1.5f - 10f)
         
         spriteBatch.end()
     }
