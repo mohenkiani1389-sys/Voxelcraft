@@ -42,7 +42,7 @@ android {
 
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
-    implementation("com.badlogicgames.gdx:gdx:1.12.1")
-    implementation("com.badlogicgames.gdx:gdx-backend-android:1.12.1")
-    implementation("com.badlogicgames.gdx:gdx-platform:1.12.1:natives-arm64-v8a")
+    implementation("com.badlogicgames.gdx:gdx:1.11.0")
+    implementation("com.badlogicgames.gdx:gdx-backend-android:1.11.0")
+    implementation("com.badlogicgames.gdx:gdx-platform:1.11.0:natives-arm64-v8a")
 }
