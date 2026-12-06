@@ -14,7 +14,6 @@ import com.badlogic.gdx.graphics.g3d.ModelInstance
 import com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute
 import com.badlogic.gdx.graphics.g3d.environment.DirectionalLight
 import com.badlogic.gdx.graphics.g3d.utils.ModelBuilder
-import com.badlogic.gdx.math.MathUtils
 
 class Game3D : ApplicationAdapter() {
     lateinit var modelBatch: ModelBatch
@@ -40,28 +39,25 @@ class Game3D : ApplicationAdapter() {
         cam.far = 300f
         cam.update()
 
-        // ساخت یک مکعب سه‌بعدی با کد (مثل ماینکرفت)
+        // ساخت مکعب با تبدیل نوع به Long
         val modelBuilder = ModelBuilder()
         model = modelBuilder.createBox(
-            4f, 4f, 4f, // طول، عرض، ارتفاع
+            4f, 4f, 4f,
             Material(ColorAttribute.createDiffuse(Color.GREEN)),
-            Usage.Position or Usage.Normal
+            (Usage.Position or Usage.Normal).toLong() // <--- اصلاح اینجا انجام شد
         )
         instance = ModelInstance(model)
     }
 
     override fun render() {
-        // پاک کردن صفحه با رنگ آبی آسمانی
         Gdx.gl.glViewport(0, 0, Gdx.graphics.width, Gdx.graphics.height)
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT or GL20.GL_DEPTH_BUFFER_BIT)
         Gdx.gl.glClearColor(0.5f, 0.7f, 1f, 1f)
 
-        // چرخش مکعب در فضا
         val delta = Gdx.graphics.deltaTime
         instance.transform.rotate(0f, 1f, 0f, 45f * delta)
         instance.transform.rotate(1f, 0f, 0f, 20f * delta)
 
-        // رسم مکعب
         modelBatch.begin(cam)
         modelBatch.render(instance, environment)
         modelBatch.end()
