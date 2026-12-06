@@ -14,7 +14,7 @@ android {
         versionCode = 1
         versionName = "1.0"
         ndk {
-            abiFilters.add("arm64-v8a") // مخصوص گوشی‌های مدرن
+            abiFilters.add("arm64-v8a")
         }
     }
 
@@ -30,11 +30,18 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+    packaging {
+        resources {
+            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
 }
 
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
-    // کتابخانه‌های LibGDX برای بازی سه‌بعدی
     implementation("com.badlogicgames.gdx:gdx:1.12.1")
     implementation("com.badlogicgames.gdx:gdx-backend-android:1.12.1")
     implementation("com.badlogicgames.gdx:gdx-platform:1.12.1:natives-arm64-v8a")
