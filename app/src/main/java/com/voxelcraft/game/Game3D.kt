@@ -6,6 +6,8 @@ import com.badlogic.gdx.InputAdapter
 import com.badlogic.gdx.graphics.Color
 import com.badlogic.gdx.graphics.GL20
 import com.badlogic.gdx.graphics.PerspectiveCamera
+import com.badlogic.gdx.graphics.Pixmap
+import com.badlogic.gdx.graphics.Texture
 import com.badlogic.gdx.graphics.VertexAttributes.Usage
 import com.badlogic.gdx.graphics.g2d.BitmapFont
 import com.badlogic.gdx.graphics.g2d.SpriteBatch
@@ -15,6 +17,7 @@ import com.badlogic.gdx.graphics.g3d.Model
 import com.badlogic.gdx.graphics.g3d.ModelBatch
 import com.badlogic.gdx.graphics.g3d.ModelInstance
 import com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute
+import com.badlogic.gdx.graphics.g3d.attributes.TextureAttribute
 import com.badlogic.gdx.graphics.g3d.environment.DirectionalLight
 import com.badlogic.gdx.graphics.g3d.utils.ModelBuilder
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer
@@ -29,135 +32,110 @@ class Game3D : ApplicationAdapter() {
     lateinit var cam: PerspectiveCamera
     val instances = mutableListOf<ModelInstance>()
 
-    // برای HUD (متن و اینونتوری)
     lateinit var spriteBatch: SpriteBatch
     lateinit var font: BitmapFont
     lateinit var shapeRenderer: ShapeRenderer
 
-    // کنترل‌ها
+    // کنترل‌ها و فیزیک
+    var velocity = Vector3(0f, 0f, 0f) // سرعت بازیکن (برای جاذبه)
+    var isGrounded = false
+    val gravity = -25f
     var moveDirection = Vector2(0f, 0f)
     var touchLeftId = -1
     var touchRightId = -1
     var joystickOrigin = Vector2()
     val cameraSpeed = 0.2f
-    val moveSpeed = 10f
+    val moveSpeed = 8f
+
+    // ذخیره ارتفاع زمین برای تشخیص برخورد
+    val heightMap = HashMap<String, Int>()
 
     override fun create() {
         modelBatch = ModelBatch()
         spriteBatch = SpriteBatch()
         shapeRenderer = ShapeRenderer()
         font = BitmapFont()
-        font.data.setScale(2f) // بزرگ کردن فونت
+        font.data.setScale(1.5f)
 
+        // ۱. تنظیمات محیط: نور خورشید + مه (Fog) برای عمق دادن به بازی
         environment = Environment().apply {
-            set(ColorAttribute(ColorAttribute.AmbientLight, 0.7f, 0.7f, 0.7f, 1f))
+            set(ColorAttribute(ColorAttribute.AmbientLight, 0.6f, 0.6f, 0.6f, 1f))
             add(DirectionalLight().set(Color.WHITE, -1f, -0.8f, -0.2f))
+            // مه آبی روشن که اشیای دور رو محو می‌کنه
+            set(ColorAttribute(ColorAttribute.Fog, 0.5f, 0.7f, 1f, 1f))
         }
 
-        cam = PerspectiveCamera(67f, Gdx.graphics.width.toFloat(), Gdx.graphics.height.toFloat())
-        cam.position.set(0f, 15f, 0f) // بالاتر شروع می‌کنیم که زمین رو ببینیم
-        cam.lookAt(10f, 15f, 10f)
+        cam = PerspectiveCamera(70f, Gdx.graphics.width.toFloat(), Gdx.graphics.height.toFloat())
+        cam.position.set(0f, 20f, 0f) // از آسمون شروع می‌کنیم که با جاذبه بیفتیم پایین
+        cam.lookAt(10f, 20f, 10f)
         cam.near = 0.1f
-        cam.far = 300f
+        cam.far = 100f // برد دید رو محدود می‌کنیم تا مه کار کنه
         cam.update()
 
         generateWorld()
+        setupControls()
+    }
 
-        Gdx.input.inputProcessor = object : InputAdapter() {
-            override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
-                if (screenX < Gdx.graphics.width / 2) {
-                    if (touchLeftId == -1) {
-                        touchLeftId = pointer
-                        joystickOrigin.set(screenX.toFloat(), screenY.toFloat())
-                    }
-                } else {
-                    if (touchRightId == -1) {
-                        touchRightId = pointer
-                    }
+    // ساخت تکسچر شبیه ماینکرفت با Pixmap
+    private fun createProceduralTexture(r: Float, g: Float, b: Float): Texture {
+        val pixmap = Pixmap(16, 16, Pixmap.Format.RGBA8888)
+        pixmap.setColor(r, g, b, 1f)
+        pixmap.fill()
+        // اضافه کردن نویز (نقطه نقطه) برای طبیعی تر شدن
+        for (i in 0 until 16) {
+            for (j in 0 until 16) {
+                if (MathUtils.randomBoolean(0.3f)) {
+                    pixmap.setColor(r * 0.8f, g * 0.8f, b * 0.8f, 1f)
+                    pixmap.drawPixel(i, j)
                 }
-                return true
-            }
-
-            override fun touchDragged(screenX: Int, screenY: Int, pointer: Int): Boolean {
-                if (pointer == touchLeftId) {
-                    // حرکت (جوی‌استیک)
-                    val dx = screenX - joystickOrigin.x
-                    val dy = screenY - joystickOrigin.y
-                    moveDirection.set(dx, dy).nor() // نرمال‌سازی
-                } else if (pointer == touchRightId) {
-                    // چرخش دوربین (رفع باگ معکوس بودن)
-                    val deltaX = Gdx.input.getDeltaX(pointer)
-                    val deltaY = Gdx.input.getDeltaY(pointer)
-
-                    cam.rotate(Vector3.Y, -deltaX * cameraSpeed)
-                    val rightVector = Vector3(cam.direction).crs(Vector3.Y).nor()
-                    // علامت منفی قبل از deltaY مشکل برعکس بودن رو حل کرد
-                    cam.rotate(rightVector, -deltaY * cameraSpeed) 
-                    cam.update()
-                }
-                return true
-            }
-
-            override fun touchUp(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
-                if (pointer == touchLeftId) {
-                    touchLeftId = -1
-                    moveDirection.set(0f, 0f)
-                }
-                if (pointer == touchRightId) {
-                    touchRightId = -1
-                }
-                return true
             }
         }
+        return Texture(pixmap)
     }
 
     private fun generateWorld() {
         val modelBuilder = ModelBuilder()
         
-        // متریال‌ها
-        val grassMat = Material(ColorAttribute.createDiffuse(Color(0.2f, 0.7f, 0.2f, 1f)))
-        val dirtMat = Material(ColorAttribute.createDiffuse(Color(0.5f, 0.3f, 0.1f, 1f)))
-        val woodMat = Material(ColorAttribute.createDiffuse(Color(0.4f, 0.2f, 0.1f, 1f)))
-        val leafMat = Material(ColorAttribute.createDiffuse(Color(0.1f, 0.5f, 0.1f, 1f)))
+        // ساخت تکسچرها
+        val grassTex = createProceduralTexture(0.3f, 0.7f, 0.2f) // سبز چمنی
+        val dirtTex = createProceduralTexture(0.5f, 0.3f, 0.15f) // قهوه‌ای خاکی
+        val woodTex = createProceduralTexture(0.4f, 0.2f, 0.1f)  // تنه درخت
+        val leafTex = createProceduralTexture(0.1f, 0.5f, 0.1f)  // برگ درخت
 
-        // مدل‌ها
-        val grassModel = modelBuilder.createBox(2f, 2f, 2f, grassMat, (Usage.Position or Usage.Normal).toLong())
-        val dirtModel = modelBuilder.createBox(2f, 2f, 2f, dirtMat, (Usage.Position or Usage.Normal).toLong())
-        val woodModel = modelBuilder.createBox(2f, 2f, 2f, woodMat, (Usage.Position or Usage.Normal).toLong())
-        val leafModel = modelBuilder.createBox(2f, 2f, 2f, leafMat, (Usage.Position or Usage.Normal).toLong())
+        val grassModel = modelBuilder.createBox(1f, 1f, 1f, Material(TextureAttribute.createDiffuse(grassTex)), (Usage.Position or Usage.Normal or Usage.TextureCoordinates).toLong())
+        val dirtModel = modelBuilder.createBox(1f, 1f, 1f, Material(TextureAttribute.createDiffuse(dirtTex)), (Usage.Position or Usage.Normal or Usage.TextureCoordinates).toLong())
+        val woodModel = modelBuilder.createBox(1f, 1f, 1f, Material(TextureAttribute.createDiffuse(woodTex)), (Usage.Position or Usage.Normal or Usage.TextureCoordinates).toLong())
+        val leafModel = modelBuilder.createBox(1f, 1f, 1f, Material(TextureAttribute.createDiffuse(leafTex)), (Usage.Position or Usage.Normal or Usage.TextureCoordinates).toLong())
 
-        // ساخت دنیا (اندازه 30x30)
-        for (x in -15..15) {
-            for (z in -15..15) {
-                // ساخت ارتفاع با استفاده از سینوس (شبیه تپه‌های ماینکرفت)
+        for (x in -20..20) {
+            for (z in -20..20) {
                 val height = (sin(x.toFloat() / 3f) * 3 + sin(z.toFloat() / 3f) * 3).toInt()
+                heightMap["$x,$z"] = height // ذخیره ارتفاع برای فیزیک
                 
-                // بلاک چمن (بالاترین)
+                // چمن
                 val grass = ModelInstance(grassModel)
-                grass.transform.setToTranslation(x * 2f, height * 2f, z * 2f)
+                grass.transform.setToTranslation(x.toFloat(), height.toFloat(), z.toFloat())
                 instances.add(grass)
 
-                // بلاک خاک (زیر چمن تا عمق)
+                // خاک زیر چمن
                 for (y in height - 1 downTo 0) {
                     val dirt = ModelInstance(dirtModel)
-                    dirt.transform.setToTranslation(x * 2f, y * 2f, z * 2f)
+                    dirt.transform.setToTranslation(x.toFloat(), y.toFloat(), z.toFloat())
                     instances.add(dirt)
                 }
 
-                // تولید تصادفی درخت
-                if (MathUtils.randomBoolean(0.05f) && height > 0) {
-                    // تنه درخت
+                // درختان
+                if (MathUtils.randomBoolean(0.06f) && height > 1) {
                     for (y in 1..3) {
                         val wood = ModelInstance(woodModel)
-                        wood.transform.setToTranslation(x * 2f, (height + y) * 2f, z * 2f)
+                        wood.transform.setToTranslation(x.toFloat(), (height + y).toFloat(), z.toFloat())
                         instances.add(wood)
                     }
-                    // برگ‌های درخت
                     for (lx in -1..1) {
                         for (ly in 2..4) {
                             for (lz in -1..1) {
                                 val leaf = ModelInstance(leafModel)
-                                leaf.transform.setToTranslation((x + lx) * 2f, (height + ly) * 2f, (z + lz) * 2f)
+                                leaf.transform.setToTranslation((x + lx).toFloat(), (height + ly).toFloat(), (z + lz).toFloat())
                                 instances.add(leaf)
                             }
                         }
@@ -167,21 +145,77 @@ class Game3D : ApplicationAdapter() {
         }
     }
 
+    private fun setupControls() {
+        Gdx.input.inputProcessor = object : InputAdapter() {
+            override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
+                if (screenX < Gdx.graphics.width / 2) {
+                    if (touchLeftId == -1) {
+                        touchLeftId = pointer
+                        joystickOrigin.set(screenX.toFloat(), screenY.toFloat())
+                    }
+                } else {
+                    if (touchRightId == -1) touchRightId = pointer
+                }
+                return true
+            }
+
+            override fun touchDragged(screenX: Int, screenY: Int, pointer: Int): Boolean {
+                if (pointer == touchLeftId) {
+                    val dx = screenX - joystickOrigin.x
+                    val dy = screenY - joystickOrigin.y
+                    moveDirection.set(dx, dy).nor()
+                } else if (pointer == touchRightId) {
+                    val deltaX = Gdx.input.getDeltaX(pointer)
+                    val deltaY = Gdx.input.getDeltaY(pointer)
+                    cam.rotate(Vector3.Y, -deltaX * cameraSpeed)
+                    val rightVector = Vector3(cam.direction).crs(Vector3.Y).nor()
+                    cam.rotate(rightVector, -deltaY * cameraSpeed) // رفع باگ معکوس بودن
+                    cam.update()
+                }
+                return true
+            }
+
+            override fun touchUp(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
+                if (pointer == touchLeftId) { touchLeftId = -1; moveDirection.set(0f, 0f) }
+                if (pointer == touchRightId) touchRightId = -1
+                return true
+            }
+        }
+    }
+
     override fun render() {
-        // منطق حرکت بازیکن
+        val delta = Gdx.graphics.deltaTime
+
+        // 🚀 فیزیک: اعمال جاذبه
+        velocity.y += gravity * delta
+        
+        // حرکت افقی
         if (moveDirection.len() > 0.1f) {
-            // حرکت به جلو و عقب (با نادیده گرفتن ارتفاع دوربین)
             val forward = Vector3(cam.direction.x, 0f, cam.direction.z).nor()
             val right = Vector3(cam.direction).crs(Vector3.Y).nor()
-            
-            // محاسبه جهت حرکت
-            val velocity = Vector3()
-            velocity.add(forward.scl(-moveDirection.y)) // y در تاچ معکوس است
-            velocity.add(right.scl(moveDirection.x))
-            velocity.nor().scl(moveSpeed * Gdx.graphics.deltaTime)
+            val moveVec = Vector3(forward).scl(-moveDirection.y).add(right.scl(moveDirection.x)).nor()
+            velocity.x = moveVec.x * moveSpeed
+            velocity.z = moveVec.z * moveSpeed
+        } else {
+            velocity.x = 0f
+            velocity.z = 0f
+        }
 
-            cam.position.add(velocity)
-            cam.update()
+        // اعمال سرعت به موقعیت
+        cam.position.add(velocity.x * delta, velocity.y * delta, velocity.z * delta)
+
+        // 🌍 تشخیص برخورد با زمین (Collision)
+        val blockX = MathUtils.round(cam.position.x)
+        val blockZ = MathUtils.round(cam.position.z)
+        val terrainHeight = heightMap["$blockX,$blockZ"] ?: 0
+
+        // اگر بازیکن پایین‌تر از سطح بلاک رفت، بذارش روی بلاک
+        if (cam.position.y < terrainHeight + 1.6f) { // 1.6f = قد چشم بازیکن
+            cam.position.y = terrainHeight + 1.6f
+            velocity.y = 0f // توقف سقوط
+            isGrounded = true
+        } else {
+            isGrounded = false
         }
 
         Gdx.gl.glViewport(0, 0, Gdx.graphics.width, Gdx.graphics.height)
@@ -194,30 +228,30 @@ class Game3D : ApplicationAdapter() {
         }
         modelBatch.end()
 
-        // رسم HUD (مختصات و اینونتوری)
         drawHUD()
     }
 
     private fun drawHUD() {
-        spriteBatch.begin()
-        // نمایش مختصات (X, Y, Z)
-        val coords = "X: ${cam.position.x.toInt()}  Y: ${cam.position.y.toInt()}  Z: ${cam.position.z.toInt()}"
-        font.draw(spriteBatch, coords, 20f, Gdx.graphics.height - 20f)
-        
-        // نمایش راهنما
-        font.draw(spriteBatch, "Left: Move | Right: Look", 20f, Gdx.graphics.height - 60f)
-        spriteBatch.end()
-
-        // رسم یک اینونتوری ساده در پایین صفحه
+        // کراس‌هیر (نقطه وسط صفحه)
         shapeRenderer.begin(ShapeRenderer.ShapeType.Filled)
-        shapeRenderer.color = Color.BLACK
-        shapeRenderer.rect(Gdx.graphics.width / 2f - 150f, 20f, 300f, 60f) // پس‌زمینه اینونتوری
+        shapeRenderer.color = Color.WHITE
+        shapeRenderer.rect(Gdx.graphics.width / 2f - 2f, Gdx.graphics.height / 2f - 10f, 4f, 20f)
+        shapeRenderer.rect(Gdx.graphics.width / 2f - 10f, Gdx.graphics.height / 2f - 2f, 20f, 4f)
         
-        shapeRenderer.color = Color.DARK_GRAY
-        for (i in 0..4) {
-            shapeRenderer.rect(Gdx.graphics.width / 2f - 140f + (i * 60f), 30f, 50f, 40f) // 5 اسلات
+        // جوی‌استیک لمسی (اگه لمس کنی نشون داده میشه)
+        if (touchLeftId != -1) {
+            shapeRenderer.color = Color(1f, 1f, 1f, 0.3f)
+            shapeRenderer.circle(joystickOrigin.x, Gdx.graphics.height - joystickOrigin.y, 60f)
+            shapeRenderer.color = Color(1f, 1f, 1f, 0.6f)
+            shapeRenderer.circle(joystickOrigin.x + moveDirection.x * 40f, Gdx.graphics.height - joystickOrigin.y + moveDirection.y * 40f, 30f)
         }
         shapeRenderer.end()
+
+        // متن مختصات
+        spriteBatch.begin()
+        val coords = "X: ${cam.position.x.toInt()}  Y: ${cam.position.y.toInt()}  Z: ${cam.position.z.toInt()}"
+        font.draw(spriteBatch, coords, 20f, Gdx.graphics.height - 20f)
+        spriteBatch.end()
     }
 
     override fun dispose() {
