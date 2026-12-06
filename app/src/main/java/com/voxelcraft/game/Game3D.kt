@@ -54,7 +54,9 @@ class Game3D : ApplicationAdapter() {
     var btnRight = false
     var btnJumpPressed = false
     var btnBreakPressed = false
+            Gdx.input.vibrate(50) // ویبره ۵۰ میلی‌ثانیه‌ای هنگام کندن
     var btnPlacePressed = false
+            Gdx.input.vibrate(50) // ویبره هنگام گذاشتن
 
     val btnSize = 120f
     val dpadMargin = 50f
@@ -216,7 +218,9 @@ class Game3D : ApplicationAdapter() {
 
             override fun touchUp(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
                 btnUp = false; btnDown = false; btnLeft = false; btnRight = false
-                btnJumpPressed = false; btnBreakPressed = false; btnPlacePressed = false
+                btnJumpPressed = false; btnBreakPressed = false
+            Gdx.input.vibrate(50) // ویبره ۵۰ میلی‌ثانیه‌ای هنگام کندن; btnPlacePressed = false
+            Gdx.input.vibrate(50) // ویبره هنگام گذاشتن
                 if (pointer == touchRightId) touchRightId = -1
                 return true
             }
@@ -285,6 +289,7 @@ class Game3D : ApplicationAdapter() {
                 blocksList.remove(closestBlock)
             }
             btnBreakPressed = false
+            Gdx.input.vibrate(50) // ویبره ۵۰ میلی‌ثانیه‌ای هنگام کندن
         }
 
         if (btnPlacePressed) {
@@ -298,6 +303,7 @@ class Game3D : ApplicationAdapter() {
                 addBlock(nx, ny, nz, true)
             }
             btnPlacePressed = false
+            Gdx.input.vibrate(50) // ویبره هنگام گذاشتن
         }
 
         Gdx.gl.glViewport(0, 0, Gdx.graphics.width, Gdx.graphics.height)
